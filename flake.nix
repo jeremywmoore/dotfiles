@@ -21,9 +21,10 @@
     homeConfigurations.default = home-manager.lib.homeManagerConfiguration {
       pkgs = import nixpkgs {
         system = builtins.currentSystem;
-        # claude-code is marked unfree (proprietary). Allow only it.
+        # claude-code and amp-cli are marked unfree (proprietary). Allow
+        # only them.
         config.allowUnfreePredicate = pkg:
-          builtins.elem (nixpkgs.lib.getName pkg) [ "claude-code" ];
+          builtins.elem (nixpkgs.lib.getName pkg) [ "claude-code" "amp-cli" ];
       };
       extraSpecialArgs = { inherit inputs; };
       modules = [

@@ -66,8 +66,8 @@ shows a yellow `●` when there are uncommitted changes here.
 
 ## What's installed
 
-- **`claude-code`** — in nixpkgs, marked unfree, allowed via
-  `allowUnfreePredicate` scoped to that one package.
+- **`claude-code`**, **`amp-cli`** (`amp`) — in nixpkgs, marked unfree,
+  allowed via `allowUnfreePredicate` scoped to those two packages.
 - **`jj-domino`**, **`interactive-nix-search`** — pulled from their
   upstream flakes, not nixpkgs.
 - **`rex`** — prebuilt flake from the vendor's `preview` channel (no

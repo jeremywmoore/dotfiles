@@ -42,6 +42,7 @@ in
   programs.home-manager.enable = true;
 
   home.packages = with pkgs; [
+    amp-cli          # amp
     claude-code
     delta            # syntax-highlighting pager for diffs
     jq
