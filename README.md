@@ -34,7 +34,8 @@ every host. That needs `--impure`; `install.sh` and `just apply` pass it.
 ```sh
 just            # show available recipes
 just apply      # apply home.nix / flake.nix edits
-just upgrade    # bump pins (flake.lock) and apply
+just upgrade    # bump pins (flake.lock), apply, offer to restart amp/rex
+just restart    # offer to restart running amp/rex
 just packages   # list every tool with its resolved version
 just rollback   # activate the previous home-manager generation
 just edit       # open home.nix in $EDITOR
@@ -88,8 +89,22 @@ file.
 logout.
 
 `just apply` never restarts a running server, because a restart ends every
-session. After an upgrade, run `systemctl --user restart rex`. Logs:
+session. `just upgrade` asks before restarting it (or run
+`systemctl --user restart rex`). Logs:
 `journalctl --user -u rex`.
+
+## Amp runner
+
+On Linux, the `amp` systemd user service runs `amp --no-tui`, a headless
+runner that serves threads started from ampcode.com, rooted at `$HOME`.
+Its runner ID is the hostname, so `--executor runner:$(hostname)` targets
+it. Run `amp login` once first. Amp's self-updater is turned off in
+`~/.config/amp/settings.json`, so updates come from `just upgrade`.
+Serve more directories with `amp runner dirs add`.
+
+Like Rex, `just apply` never restarts a running runner, since that ends
+its threads. `just upgrade` asks before restarting it too. Logs:
+`journalctl --user -u amp`.
 
 ## Why this exists
 

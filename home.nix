@@ -85,6 +85,57 @@ in
     Install.WantedBy = [ "default.target" ];
   };
 
+  # Headless Amp: `amp --no-tui` serves threads that ampcode.com starts on
+  # this machine, rooted at $HOME. Serve more directories with
+  # `amp runner dirs add`; the runner remembers them across restarts. Needs
+  # a prior `amp login`.
+  systemd.user.services.amp = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    Unit = {
+      Description = "Amp headless runner";
+      After = [ "network-online.target" ];
+      # A restart ends every thread the runner is serving, so a switch
+      # leaves a running one alone (like rex). Restart it by hand after an
+      # upgrade.
+      X-SwitchMethod = "keep-old";
+    };
+    Service = {
+      # %H is the hostname, so `--executor runner:<host>` targets this box
+      # instead of the random UUID Amp picks by default.
+      ExecStart = "${pkgs.amp-cli}/bin/amp --no-tui --runner-id %H --no-notifications --no-color";
+      WorkingDirectory = "%h";
+      # Threads run shell commands, so give them the user's tools rather
+      # than systemd's bare PATH.
+      Environment = [
+        "PATH=%h/.nix-profile/bin:/nix/var/nix/profiles/default/bin:/usr/local/bin:/usr/bin:/bin"
+        "BROWSER=xdg-open"
+      ];
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
+  # Amp's self-updater can't replace a store path, and an update outside
+  # Nix would drift from flake.lock, so turn it off (this also stops the
+  # runner's auto-update). Amp writes settings.json itself (`amp mcp add`
+  # and friends, sometimes with secrets), so pin this one key instead of
+  # linking the file from this public repo.
+  home.activation.ampDisableUpdates = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run ${pkgs.writeShellApplication {
+      name = "amp-disable-updates";
+      runtimeInputs = [ pkgs.jq pkgs.coreutils ];
+      text = ''
+        settings="$HOME/.config/amp/settings.json"
+        mkdir -p "$(dirname "$settings")"
+        [ -s "$settings" ] || echo '{}' > "$settings"
+        if [ "$(jq -r '."amp.updates.mode"' "$settings")" != disabled ]; then
+          jq '."amp.updates.mode" = "disabled"' "$settings" > "$settings.tmp"
+          mv "$settings.tmp" "$settings"
+        fi
+      '';
+    }}/bin/amp-disable-updates
+  '';
+
   # The Rex SSH guard needs this. home-manager then owns ~/.ssh/config.
   programs.ssh = {
     enable = true;
