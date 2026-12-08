@@ -96,11 +96,13 @@ session. `just upgrade` asks before restarting it (or run
 ## Amp runner
 
 On Linux, the `amp` systemd user service runs `amp --no-tui`, a headless
-runner that serves threads started from ampcode.com, rooted at `$HOME`.
+runner that serves threads started from ampcode.com in `/opt/ngrok` (the
+default for new threads) and this checkout. Pick one per thread with
+`--runner-dir`; edit `ampRunnerDirs` in `home.nix` to change the list.
 Its runner ID is the hostname, so `--executor runner:$(hostname)` targets
 it. Run `amp login` once first. Amp's self-updater is turned off in
 `~/.config/amp/settings.json`, so updates come from `just upgrade`.
-Serve more directories with `amp runner dirs add`.
+Serve more ad hoc with `amp runner dirs add`.
 
 Like Rex, `just apply` never restarts a running runner, since that ends
 its threads. `just upgrade` asks before restarting it too. Logs:
