@@ -24,6 +24,43 @@ let
       exit 1
     '';
   };
+  # Directories the Amp runner serves. It starts in the first one that
+  # exists, which is the default for new threads, and adds the rest once
+  # it's listening. Missing ones are skipped, so hosts without /opt/ngrok
+  # still get a runner.
+  ampRunnerDirs = [ "/opt/ngrok" dotfiles ];
+  amp-runner = pkgs.writeShellApplication {
+    name = "amp-runner";
+    runtimeInputs = [ pkgs.amp-cli pkgs.coreutils ];
+    text = ''
+      runner_id="$1"
+      dirs=()
+      for d in ${lib.escapeShellArgs ampRunnerDirs}; do
+        [ -d "$d" ] && dirs+=("$(realpath "$d")")
+      done
+      if [ ''${#dirs[@]} -eq 0 ]; then
+        echo "amp-runner: none of ${lib.concatStringsSep " " ampRunnerDirs} exist" >&2
+        exit 1
+      fi
+      cd "''${dirs[0]}"
+      extra=("''${dirs[@]:1}")
+
+      # `dirs add` fails until the runner's control socket is up, and
+      # errors on the runner's own directory, hence the retry and the slice.
+      if [ ''${#extra[@]} -gt 0 ]; then
+        (
+          for _ in $(seq 60); do
+            amp runner dirs add --runner-id "$runner_id" "''${extra[@]}" >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          echo "amp-runner: could not add ''${extra[*]}; run amp runner dirs add by hand" >&2
+        ) &
+      fi
+
+      exec amp --no-tui --runner-id "$runner_id" --no-notifications --no-color
+    '';
+  };
+
   homeSrc = ./home;
   homeFiles = map
     (f: lib.removePrefix "${toString homeSrc}/" (toString f))
@@ -86,9 +123,9 @@ in
   };
 
   # Headless Amp: `amp --no-tui` serves threads that ampcode.com starts on
-  # this machine, rooted at $HOME. Serve more directories with
-  # `amp runner dirs add`; the runner remembers them across restarts. Needs
-  # a prior `amp login`.
+  # this machine, in the directories listed in ampRunnerDirs above. Serve
+  # more ad hoc with `amp runner dirs add`; the runner remembers them across
+  # restarts. Needs a prior `amp login`.
   systemd.user.services.amp = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     Unit = {
       Description = "Amp headless runner";
@@ -101,8 +138,7 @@ in
     Service = {
       # %H is the hostname, so `--executor runner:<host>` targets this box
       # instead of the random UUID Amp picks by default.
-      ExecStart = "${pkgs.amp-cli}/bin/amp --no-tui --runner-id %H --no-notifications --no-color";
-      WorkingDirectory = "%h";
+      ExecStart = "${amp-runner}/bin/amp-runner %H";
       # Threads run shell commands, so give them the user's tools rather
       # than systemd's bare PATH.
       Environment = [
